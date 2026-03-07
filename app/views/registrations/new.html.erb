@@ -1,0 +1,59 @@
+<div class="max-w-md mx-auto mt-10 p-6 bg-white rounded shadow">
+  <h1 class="text-2xl font-bold mb-6">Create your account & workspace</h1>
+
+  <%= form_with url: sign_up_path do |f| %>
+    <% if @user.errors.any? || @tenant.errors.any? %>
+      <div class="bg-red-50 border border-red-200 rounded p-3 mb-4">
+        <% (@user.errors.full_messages + @tenant.errors.full_messages).each do |msg| %>
+          <p class="text-red-600 text-sm"><%= msg %></p>
+        <% end %>
+      </div>
+    <% end %>
+
+    <h2 class="font-semibold text-lg mb-3">Your Account</h2>
+
+    <div class="mb-4">
+      <%= f.label :name, "Full Name", name: "user[name]" %>
+      <%= f.text_field :name, name: "user[name]", class: "w-full border rounded px-3 py-2 mt-1" %>
+    </div>
+
+    <div class="mb-4">
+      <%= f.label :email, "Email", name: "user[email]" %>
+      <%= f.email_field :email, name: "user[email]", class: "w-full border rounded px-3 py-2 mt-1" %>
+    </div>
+
+    <div class="mb-4">
+      <%= f.label :password, "Password", name: "user[password]" %>
+      <%= f.password_field :password, name: "user[password]", class: "w-full border rounded px-3 py-2 mt-1" %>
+    </div>
+
+    <div class="mb-6">
+      <%= f.label :password_confirmation, "Confirm Password", name: "user[password_confirmation]" %>
+      <%= f.password_field :password_confirmation, name: "user[password_confirmation]", class: "w-full border rounded px-3 py-2 mt-1" %>
+    </div>
+
+    <h2 class="font-semibold text-lg mb-3">Your Workspace</h2>
+
+    <div class="mb-4">
+      <%= f.label :name, "Workspace Name", name: "tenant[name]" %>
+      <%= f.text_field :name, name: "tenant[name]", class: "w-full border rounded px-3 py-2 mt-1" %>
+    </div>
+
+    <div class="mb-6">
+      <%= f.label :subdomain, "Subdomain", name: "tenant[subdomain]" %>
+      <div class="flex items-center mt-1">
+        <%= f.text_field :subdomain, name: "tenant[subdomain]",
+              class: "border rounded-l px-3 py-2 flex-1",
+              placeholder: "yourcompany" %>
+        <span class="bg-gray-100 border border-l-0 rounded-r px-3 py-2 text-gray-500">.myapp.com</span>
+      </div>
+    </div>
+
+    <%= f.submit "Create Account & Workspace",
+          class: "w-full bg-blue-600 text-white rounded py-2 font-semibold hover:bg-blue-700" %>
+  <% end %>
+
+  <p class="mt-4 text-center text-sm text-gray-600">
+    Already have an account? <%= link_to "Sign in", sign_in_path, class: "text-blue-600 hover:underline" %>
+  </p>
+</div>

@@ -1,0 +1,28 @@
+<div class="max-w-md mx-auto mt-10 p-6 bg-white rounded shadow">
+  <h1 class="text-2xl font-bold mb-6">Sign In</h1>
+
+  <%= form_with url: sign_in_path do |f| %>
+    <% if flash[:alert] %>
+      <div class="bg-red-50 border border-red-200 rounded p-3 mb-4 text-red-600 text-sm">
+        <%= flash[:alert] %>
+      </div>
+    <% end %>
+
+    <div class="mb-4">
+      <%= f.label :email, "Email" %>
+      <%= f.email_field :email, class: "w-full border rounded px-3 py-2 mt-1", autofocus: true %>
+    </div>
+
+    <div class="mb-6">
+      <%= f.label :password, "Password" %>
+      <%= f.password_field :password, class: "w-full border rounded px-3 py-2 mt-1" %>
+    </div>
+
+    <%= f.submit "Sign In",
+          class: "w-full bg-blue-600 text-white rounded py-2 font-semibold hover:bg-blue-700" %>
+  <% end %>
+
+  <p class="mt-4 text-center text-sm text-gray-600">
+    No account? <%= link_to "Sign up", sign_up_path, class: "text-blue-600 hover:underline" %>
+  </p>
+</div>
