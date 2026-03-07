@@ -50,9 +50,15 @@ Rails.application.configure do
   config.cache_store = :solid_cache_store
 
   # Replace the default in-process and non-durable queuing backend for Active Job.
-  config.active_job.queue_adapter = :solid_queue
-  config.solid_queue.connects_to = { database: { writing: :queue } }
 
+  # Use async adapter instead of solid_queue (no separate DB needed)
+  config.active_job.queue_adapter = :async
+
+  # Use memory cache instead of solid_cache (no separate DB needed)
+  config.cache_store = :memory_store
+
+  # Disable solid_queue supervisor
+  config.solid_queue.silence_polling = true if config.respond_to?(:solid_queue)
   # Ignore bad email addresses and do not raise email delivery errors.
   # Set this to true and configure the email server for immediate delivery to raise delivery errors.
   # config.action_mailer.raise_delivery_errors = false

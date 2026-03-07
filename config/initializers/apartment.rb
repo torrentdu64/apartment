@@ -7,7 +7,12 @@ Apartment.configure do |config|
   config.excluded_models = %w[User Tenant]
 
   # Dynamically load all tenant schema names from the DB
-  config.tenant_names = -> { Tenant.pluck(:schema_name) }
+  config.tenant_names = lambda do
+    return [] unless ActiveRecord::Base.connection.table_exists?("tenants")
+    Tenant.pluck(:schema_name)
+  rescue ActiveRecord::NoDatabaseError, PG::ConnectionBad
+    []
+  end
 
   # PostgreSQL schemas (default true, explicit for clarity)
   # config.use_schemas = true
