@@ -2,38 +2,36 @@ module TokenAuthenticatable
   extend ActiveSupport::Concern
 
   included do
-    before_action :authenticate_token!
-    before_action :switch_tenant_schema!
+    before_action :authenticate_via_token!
+    before_action :switch_to_tenant_database!
     attr_reader :current_api_user, :current_tenant
   end
 
   private
 
-  def authenticate_token!
-    token = request.headers["Authorization"]&.sub(/\ABearer /, "")
+  def authenticate_via_token!
+    token = request.headers["Authorization"].to_s.sub(/\ABearer\s+/, "").strip
+    return render_error("Missing Authorization header", :unauthorized) if token.blank?
 
-    render json: { error: "Missing token" }, status: :unauthorized and return unless token.present?
-
-    # Always look up in public schema
-    @current_api_user = Apartment::Tenant.switch("public") do
-      User.find_by(api_token: token)
-    end
-
-    render json: { error: "Invalid token" }, status: :unauthorized unless @current_api_user
+    @current_api_user = User.find_by(api_token: token)
+    render_error("Invalid token", :unauthorized) unless @current_api_user
   end
 
-  def switch_tenant_schema!
+  def switch_to_tenant_database!
     return unless @current_api_user
 
-    @current_tenant = Apartment::Tenant.switch("public") do
-      @current_api_user.tenant
-    end
+    @current_tenant = @current_api_user.tenant
+    return render_error("No tenant for this user", :unprocessable_entity) unless @current_tenant
 
-    unless @current_tenant
-      render json: { error: "No tenant for this user" }, status: :unprocessable_entity and return
+    if Rails.env.production?
+      # Switch to the tenant's dedicated Postgres pod
+      ActiveRecord::Base.establish_connection(@current_tenant.database_config)
+    else
+      Apartment::Tenant.switch!(@current_tenant.schema_name)
     end
+  end
 
-    # Switch the connection for all subsequent queries in this request
-    Apartment::Tenant.switch!(@current_tenant.schema_name)
+  def render_error(message, status)
+    render json: { error: message }, status: status
   end
 end

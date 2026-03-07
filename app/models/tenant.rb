@@ -1,4 +1,3 @@
-# app/models/tenant.rb
 class Tenant < ApplicationRecord
   belongs_to :owner, class_name: "User"
 
@@ -8,8 +7,8 @@ class Tenant < ApplicationRecord
                           format: { with: /\A[a-z0-9_]+\z/ }
 
   before_validation :derive_schema_name, on: :create
-  after_create      :provision_schema
-  after_destroy     :deprovision_schema
+  after_create      :provision
+  after_destroy     :deprovision
 
   def controller_namespace
     schema_name.camelize
@@ -23,29 +22,47 @@ class Tenant < ApplicationRecord
     Dir.exist?(migrations_path) && Dir[File.join(migrations_path, "*.rb")].any?
   end
 
+  # Connection config for this tenant's dedicated Postgres pod
+  def database_config
+    {
+      adapter:  "postgresql",
+      host:     "postgres-#{schema_name}-service.apartment-app.svc.cluster.local",
+      port:     5432,
+      database: schema_name,
+      username: "postgres",
+      password: Digest::SHA256.hexdigest("#{ENV['SECRET_KEY_BASE']}-#{schema_name}")[0..31],
+      pool:     5
+    }
+  end
+
   private
 
   def derive_schema_name
     self.schema_name ||= subdomain.to_s.downcase.gsub(/[^a-z0-9]/, "_")
   end
 
-  def provision_schema
-    Apartment::Tenant.create(schema_name)
-    run_tenant_migrations
-  rescue Apartment::TenantExists => e
-    Rails.logger.warn "[Apartment] Already exists: #{e.message}"
+  def provision
+    if Rails.env.production? && defined?(K8S_CLIENT)
+      KubernetesTenantProvisioner.provision(self)
+    else
+      Apartment::Tenant.create(schema_name)
+      run_tenant_migrations
+    end
+  rescue => e
+      Rails.logger.error "[Tenant] Provision failed: #{e.message}"
+      raise
   end
 
-  def deprovision_schema
-    Apartment::Tenant.drop(schema_name)
-  rescue Apartment::TenantNotFound => e
-    Rails.logger.warn "[Apartment] Not found: #{e.message}"
+  def deprovision
+    if Rails.env.production? && defined?(K8S_CLIENT)
+      KubernetesTenantProvisioner.deprovision(self)
+    else
+      Apartment::Tenant.drop(schema_name) rescue nil
+    end
   end
 
   def run_tenant_migrations
-    return unless migrations_exist?
-
-    Rails.logger.info "[Tenant] Running migrations for #{schema_name}"
+    return unles migrations_exist?
     Apartment::Tenant.switch(schema_name) do
       ActiveRecord::MigrationContext.new(migrations_path).migrate
     end

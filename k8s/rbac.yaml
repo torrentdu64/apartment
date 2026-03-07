@@ -1,0 +1,34 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: apartment-app-sa
+  namespace: apartment-app
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tenant-provisioner
+  namespace: apartment-app
+rules:
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims", "services", "pods"]
+    verbs: ["get", "list", "watch", "create", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["statefulsets"]
+    verbs: ["get", "list", "watch", "create", "delete"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: apartment-app-tenant-provisioner
+  namespace: apartment-app
+subjects:
+  - kind: ServiceAccount
+    name: apartment-app-sa
+    namespace: apartment-app
+roleRef:
+  kind: Role
+  name: tenant-provisioner
+  apiGroup: rbac.authorization.k8s.io

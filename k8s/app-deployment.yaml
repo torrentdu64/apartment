@@ -13,6 +13,7 @@ spec:
       labels:
         app: apartment-app
     spec:
+      serviceAccountName: apartment-app-sa
       initContainers:
         - name: wait-for-postgres
           image: busybox
