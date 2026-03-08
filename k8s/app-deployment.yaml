@@ -31,6 +31,7 @@ spec:
           imagePullPolicy: Never
           ports:
             - containerPort: 3000
+              name: http 
           env:
             - name: RAILS_ENV
               value: "production"
@@ -78,3 +79,4 @@ spec:
   ports:
     - port: 80
       targetPort: 3000
+      name: http

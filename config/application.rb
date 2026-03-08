@@ -18,6 +18,13 @@ module Apartment
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
     config.autoload_lib(ignore: %w[assets tasks])
+    # Add prometheus metrics middleware
+    if ENV["KUBERNETES_SERVICE_HOST"].present?
+      require "prometheus/middleware/collector"
+      require "prometheus/middleware/exporter"
+      config.middleware.use Prometheus::Middleware::Collector
+      config.middleware.use Prometheus::Middleware::Exporter
+    end
 
     # Configuration for the application, engines, and railties goes here.
     #

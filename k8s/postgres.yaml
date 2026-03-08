@@ -61,7 +61,29 @@ spec:
             exec:
               command: ["pg_isready", "-U", "postgres"]
             initialDelaySeconds: 5
-            periodSeconds: 5
+            periodSeconds: 5    
+        - name: postgres-exporter
+          image: prometheuscommunity/postgres-exporter:v0.15.0
+          ports:
+            - containerPort: 9187
+              name: metrics
+          env:
+            - name: DATA_SOURCE_URI
+              value: "localhost:5432/myapp_production?sslmode=disable"
+            - name: DATA_SOURCE_USER
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: POSTGRES_USER
+            - name: DATA_SOURCE_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: POSTGRES_PASSWORD
+          resources:
+            requests:
+              memory: "32Mi"
+              cpu: "10m"
       volumes:
         - name: postgres-storage
           persistentVolumeClaim:
@@ -79,4 +101,8 @@ spec:
   ports:
     - port: 5432
       targetPort: 5432
+      name: postgres
+    - port: 9187        # ← ADD this port so Prometheus can scrape it
+      targetPort: 9187
+      name: metrics
   clusterIP: None

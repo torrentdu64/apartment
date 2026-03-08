@@ -60,20 +60,22 @@ class KubernetesTenantProvisioner
   end
 
   def create_statefulset
-    @client.api("apps/v1").resource("statefulsets", namespace: NAMESPACE).create_resource(
-      K8s::Resource.new(
-        apiVersion: "apps/v1",
-        kind: "StatefulSet",
-        metadata: { name: @name, namespace: NAMESPACE, labels: { tenant: @tenant.schema_name } },
-        spec: {
-          serviceName: "#{@name}-service",
-          replicas: 1,
-          selector: { matchLabels: { app: @name } },
-          template: {
-            metadata: { labels: { app: @name, role: "tenant-postgres", tenant: @tenant.schema_name } },
-            spec: {
-              securityContext: { fsGroup: 999, runAsUser: 999 },
-              containers: [ {
+  @client.api("apps/v1").resource("statefulsets", namespace: NAMESPACE).create_resource(
+    K8s::Resource.new(
+      apiVersion: "apps/v1",
+      kind: "StatefulSet",
+      metadata: { name: @name, namespace: NAMESPACE, labels: { tenant: @tenant.schema_name } },
+      spec: {
+        serviceName: "#{@name}-service",
+        replicas: 1,
+        selector: { matchLabels: { app: @name } },
+        template: {
+          metadata: { labels: { app: @name, role: "tenant-postgres", tenant: @tenant.schema_name } },
+          spec: {
+            securityContext: { fsGroup: 999, runAsUser: 999 },
+            containers: [
+              # --- existing postgres container (unchanged) ---
+              {
                 name: "postgres",
                 image: PG_IMAGE,
                 ports: [ { containerPort: 5432 } ],
@@ -92,16 +94,34 @@ class KubernetesTenantProvisioner
                   initialDelaySeconds: 5,
                   periodSeconds: 5
                 }
-              } ],
-              volumes: [ {
-                name: "postgres-storage",
-                persistentVolumeClaim: { claimName: @name }
-              } ]
-            }
+              },
+              # --- ADD: postgres exporter sidecar ---
+              {
+                name: "postgres-exporter",
+                image: "prometheuscommunity/postgres-exporter:v0.15.0",
+                ports: [ { containerPort: 9187, name: "metrics" } ],
+                env: [
+                  {
+                    name: "DATA_SOURCE_URI",
+                    value: "localhost:5432/#{@tenant.schema_name}?sslmode=disable"
+                  },
+                  { name: "DATA_SOURCE_USER", value: "postgres" },
+                  { name: "DATA_SOURCE_PASS", value: pg_password }
+                ],
+                resources: {
+                  requests: { memory: "32Mi", cpu: "10m" }
+                }
+              }
+            ],
+            volumes: [ {
+              name: "postgres-storage",
+              persistentVolumeClaim: { claimName: @name }
+            } ]
           }
         }
-      )
+      }
     )
+  )
     Rails.logger.info "[K8s] StatefulSet created: #{@name}"
   rescue K8s::Error::Conflict
     Rails.logger.warn "[K8s] StatefulSet already exists: #{@name}"
@@ -115,8 +135,11 @@ class KubernetesTenantProvisioner
         metadata: { name: "#{@name}-service", namespace: NAMESPACE, labels: { tenant: @tenant.schema_name } },
         spec: {
           selector: { app: @name },
-          ports: [ { port: 5432, targetPort: 5432 } ],
-          clusterIP: "None"   # headless for StatefulSet DNS
+          ports: [
+            { port: 5432, targetPort: 5432, name: "postgres" },
+            { port: 9187, targetPort: 9187, name: "metrics" }  # ← ADD
+          ],
+          clusterIP: "None"
         }
       )
     )
